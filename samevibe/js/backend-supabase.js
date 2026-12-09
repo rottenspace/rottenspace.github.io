@@ -1,6 +1,7 @@
 // Backend reale su Supabase (login, profili, foto, swipe, match, chat in tempo reale)
 import { createClient } from './vendor/supabase.js';
 import { ageFrom } from './backend-demo.js';
+import { CONFIG } from './config.js';
 
 export class SupabaseBackend {
   constructor(url, key) {
@@ -19,7 +20,9 @@ export class SupabaseBackend {
     return this.user;
   }
   async signUp(email, password) {
-    const { data, error } = await this.sb.auth.signUp({ email, password });
+    const native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    const back = native ? (CONFIG.SITE_URL || '').replace(/\/?$/, '/') : location.origin + location.pathname;
+    const { data, error } = await this.sb.auth.signUp({ email, password, options: { emailRedirectTo: back } });
     this._check(error);
     this.user = data.session?.user || null;
     return this.user; // null = serve conferma via email

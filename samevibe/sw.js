@@ -1,6 +1,6 @@
 // Service worker: tiene in cache i file dell'app per aprirla anche con rete scarsa.
 // Quando pubblichi una nuova versione, aumenta il numero qui sotto.
-const CACHE = 'samevibe-v12';
+const CACHE = 'samevibe-v13';
 const FILES = [
   './', './index.html', './css/style.css', './manifest.webmanifest', './privacy.html', './termini.html', './css/legal.css',
   './js/app.js', './js/config.js', './js/data.js', './js/swipe.js',
