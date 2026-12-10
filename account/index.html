@@ -55,11 +55,22 @@
   $('logo').src = app.logo; $('logo').alt = app.name
 
   const h = new URLSearchParams(location.hash.slice(1))
-  const token = h.get('access_token'), type = h.get('type'), err = h.get('error_description')
-  history.replaceState(null, '', location.pathname + location.search)
+  const q = new URLSearchParams(location.search)
+  // th = codice monouso dal link dell'email: lo usiamo solo al momento giusto, così
+  // un'apertura doppia del link o un controllo antivirus non lo "bruciano"
+  const th = q.get('th')
+  let token = h.get('access_token'); const err = h.get('error_description')
+  const type = th ? q.get('type') : h.get('type')
+  const verify = async (t) => {
+    const r = await fetch(SB + '/auth/v1/verify', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: t, token_hash: th }) })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok || !j.access_token) throw new Error('Il link è scaduto o è già stato usato. Richiedine uno nuovo dall\'app.')
+    return j.access_token
+  }
+  history.replaceState(null, '', location.pathname + '?app=' + (q.get('app') || ''))
   const show = (t, x) => { $('title').textContent = t; $('text').textContent = x }
 
-  if (err || !token) {
+  if (err || (!token && !th)) {
     show('Link non valido', err ? 'Il link è scaduto o è già stato usato. Richiedine uno nuovo dall\'app ' + app.name + '.' : 'Apri questa pagina dal link ricevuto via email.')
   } else if (type === 'recovery') {
     show('Nuova password', 'Scegli la nuova password del tuo account ' + app.name + '.')
@@ -70,6 +81,7 @@
       if ($('pw').value !== $('pw2').value) { m.className = 'msg err'; m.textContent = 'Le due password non coincidono'; return }
       $('btn').disabled = true; m.textContent = 'Salvo…'
       try {
+        if (!token) token = await verify('recovery')
         const r = await fetch(SB + '/auth/v1/user', { method: 'PUT', headers: { apikey: KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('pw').value }) })
         if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.msg || j.error_description || 'Errore ' + r.status) }
         $('form').classList.add('hidden')
@@ -77,6 +89,10 @@
         m.textContent = ''
       } catch (e2) { m.className = 'msg err'; m.textContent = /same|different/i.test(e2.message) ? 'La nuova password deve essere diversa da quella vecchia' : e2.message; $('btn').disabled = false }
     })
+  } else if (th) {
+    show('Un attimo…', 'Confermo la tua email…')
+    verify('email').then(() => show('Email confermata', 'Il tuo account ' + app.name + ' è attivo. Torna nell\'app e accedi.'))
+      .catch((e) => show('Link non valido', e.message))
   } else {
     show('Email confermata', 'Il tuo account ' + app.name + ' è attivo. Torna nell\'app e accedi.')
   }
